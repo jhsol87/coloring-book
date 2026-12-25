@@ -1,1850 +1,432 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>캐릭터 크레용 색칠놀이</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #fdf6e3;
-            font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            height: 100dvh;
-            overflow: hidden;
-        }
-        /* 상단 툴바 */
-        .header {
-            background-color: #ff9f43;
-            color: white;
-            padding: 8px 14px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-            z-index: 20;
-            gap: 8px;
-        }
-        .header h1 {
-            margin: 0;
-            font-size: 1.05rem;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 6px;
-        }
-        .btn {
-            background: white;
-            color: #333;
-            border: none;
-            padding: 7px 11px;
-            border-radius: 18px;
-            font-weight: bold;
-            font-size: 0.8rem;
-            cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            transition: transform 0.1s, background 0.2s;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .btn:hover {
-            background: #fff3e0;
-        }
-        .btn:active {
-            transform: scale(0.96);
-        }
-        .btn.poke-btn {
-            background: #ff4757;
-            color: white;
-        }
-        .btn.active {
-            background: #2e86de;
-            color: white;
-        }
-        .btn.shield-on {
-            background: #10ac84;
-            color: white;
-        }
-        .slider-group {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            background: rgba(255,255,255,0.25);
-            padding: 5px 10px;
-            border-radius: 18px;
-            font-size: 0.78rem;
-            font-weight: bold;
-        }
-        input[type="range"] {
-            width: 65px;
-        }
-
-        /* 메인 작업 영역: TV/태블릿 가로 화면 1:1 분할 최적화 */
-        .main-area {
-            flex: 1;
-            display: flex;
-            flex-direction: row;
-            justify-content: center;
-            align-items: center;
-            padding: 14px;
-            position: relative;
-            overflow: hidden;
-            gap: 16px;
-        }
-
-        /* 좌측 원본 패널 (1:1 비율로 큼직하게) */
-        .reference-panel {
-            flex: 1;
-            max-width: 50%;
-            height: 100%;
-            background: white;
-            padding: 14px;
-            border-radius: 16px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            border: 4px solid #ff9f43;
-            overflow: hidden;
-            position: relative;
-        }
-        .reference-panel img {
-            width: 100%;
-            height: calc(100% - 34px);
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-        #refName {
-            font-size: 1.05rem;
-            font-weight: bold;
-            color: #2f3542;
-            margin-top: 6px;
-            flex-shrink: 0;
-        }
-
-        /* 우측 색칠 뷰포트 패널 (1:1 비율로 큼직하게 + 줌/팬 지원) */
-        .paint-panel {
-            flex: 1;
-            max-width: 50%;
-            height: 100%;
-            background: #f5efe0;
-            border-radius: 16px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.12);
-            border: 4px solid #fff;
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            touch-action: none;
-        }
-        .paint-panel.full-width {
-            max-width: 100%;
-        }
-
-        .zoom-stage {
-            transform-origin: center center;
-            transition: transform 0.06s ease-out;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            will-change: transform;
-        }
-        .zoom-stage.no-transition {
-            transition: none;
-        }
-
-        .canvas-wrapper {
-            position: relative;
-            background: white;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-            border-radius: 10px;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-        canvas {
-            display: block;
-            touch-action: none;
-            cursor: crosshair;
-        }
-        #lineCanvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            pointer-events: none;
-        }
-
-        /* 줌 플로팅 컨트롤 (+ / - / 100% 리셋) */
-        .zoom-controls {
-            position: absolute;
-            bottom: 12px;
-            right: 12px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(47, 53, 66, 0.82);
-            padding: 6px 10px;
-            border-radius: 24px;
-            z-index: 15;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-        }
-        .zoom-btn {
-            background: white;
-            color: #2f3542;
-            border: none;
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            font-size: 1.1rem;
-            font-weight: bold;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-        }
-        .zoom-btn:active {
-            transform: scale(0.92);
-        }
-        .zoom-label {
-            color: white;
-            font-size: 0.8rem;
-            font-weight: bold;
-            min-width: 44px;
-            text-align: center;
-            cursor: pointer;
-        }
-
-        @media (max-width: 600px) and (orientation: portrait) {
-            .main-area {
-                flex-direction: column;
-                gap: 10px;
-                padding: 8px;
-            }
-            .reference-panel {
-                max-width: 100%;
-                width: 100%;
-                height: 32%;
-                padding: 8px;
-            }
-            .paint-panel {
-                max-width: 100%;
-                width: 100%;
-                height: 68%;
-            }
-        }
-
-        .empty-guide {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: #777;
-            text-align: center;
-            padding: 20px;
-            gap: 12px;
-            z-index: 5;
-            background: white;
-        }
-        .empty-guide span {
-            font-size: 3rem;
-        }
-        .empty-guide p {
-            margin: 0;
-            font-size: 1rem;
-            font-weight: bold;
-            line-height: 1.5;
-        }
-        .guide-cta {
-            background: #ff4757;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 25px;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 10px rgba(255, 71, 87, 0.35);
-        }
-
-        /* 로딩 스피너 오버레이 */
-        .spinner-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(253, 246, 227, 0.82);
-            backdrop-filter: blur(3px);
-            display: none;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 200;
-            gap: 14px;
-        }
-        .spinner-overlay.active {
-            display: flex;
-        }
-        .pokeball-spinner {
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            background: linear-gradient(to bottom, #ff4757 0%, #ff4757 46%, #2f3542 46%, #2f3542 54%, #ffffff 54%, #ffffff 100%);
-            border: 4px solid #2f3542;
-            position: relative;
-            animation: spinPoke 0.9s linear infinite;
-            box-shadow: 0 6px 16px rgba(0,0,0,0.2);
-        }
-        .pokeball-spinner::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 16px;
-            height: 16px;
-            background: white;
-            border: 4px solid #2f3542;
-            border-radius: 50%;
-        }
-        @keyframes spinPoke {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        .spinner-text {
-            font-size: 1.05rem;
-            font-weight: bold;
-            color: #2f3542;
-            background: white;
-            padding: 8px 18px;
-            border-radius: 20px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
-        }
-
-        /* 하단 크레용 팔레트 영역 */
-        .palette-dock {
-            background: #ffeaa7;
-            border-top: 3px solid #fdcb6e;
-            padding: 6px 12px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            box-shadow: 0 -3px 10px rgba(0,0,0,0.08);
-            z-index: 20;
-        }
-        .crayon-box {
-            display: flex;
-            gap: 7px;
-            overflow-x: auto;
-            max-width: 100%;
-            padding: 13px 6px 2px 6px;
-            align-items: flex-end;
-        }
-        .crayon {
-            width: 30px;
-            height: 58px;
-            border-radius: 3px 3px 0 0;
-            position: relative;
-            cursor: pointer;
-            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            flex-shrink: 0;
-            box-shadow: 2px 0 4px rgba(0,0,0,0.15);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        .crayon::before {
-            content: '';
-            position: absolute;
-            top: -14px;
-            left: 2px;
-            width: 0;
-            height: 0;
-            border-left: 13px solid transparent;
-            border-right: 13px solid transparent;
-            border-bottom: 14px solid var(--crayon-color);
-            filter: brightness(0.95);
-        }
-        .crayon-label {
-            width: 100%;
-            height: 30px;
-            margin-top: 9px;
-            background: rgba(255, 255, 255, 0.78);
-            border-top: 3px solid #2d3436;
-            border-bottom: 3px solid #2d3436;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .crayon-label::after {
-            content: '';
-            width: 12px;
-            height: 15px;
-            border-radius: 50%;
-            background: var(--crayon-color);
-        }
-        .crayon.selected {
-            transform: translateY(-11px) scale(1.06);
-            box-shadow: 0 5px 10px rgba(0,0,0,0.25);
-        }
-        .crayon.eraser {
-            --crayon-color: #ffffff;
-            background: #f1f2f6;
-            border: 1px solid #dfe4ea;
-        }
-        .crayon.eraser .crayon-label::after {
-            content: '지우개';
-            width: auto;
-            height: auto;
-            background: none;
-            font-size: 8px;
-            font-weight: bold;
-            color: #333;
-        }
-
-        /* 통합 캐릭터 갤러리 모달 */
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.6);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-            padding: 14px;
-        }
-        .modal-backdrop.open {
-            display: flex;
-        }
-        .modal-box {
-            background: #fffdf7;
-            width: 100%;
-            max-width: 860px;
-            height: 88vh;
-            border-radius: 20px;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            box-shadow: 0 12px 35px rgba(0,0,0,0.3);
-            border: 4px solid #ff4757;
-        }
-        .modal-header {
-            background: #ff4757;
-            color: white;
-            padding: 12px 18px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .modal-header h2 {
-            margin: 0;
-            font-size: 1.1rem;
-        }
-        .close-btn {
-            background: rgba(255,255,255,0.25);
-            color: white;
-            border: none;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            font-size: 1.05rem;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        /* 메인 세계관(프랜차이즈) 대분류 탭 */
-        .world-tabs {
-            display: flex;
-            background: #ff6b81;
-            padding: 8px 14px 0 14px;
-            gap: 6px;
-            overflow-x: auto;
-        }
-        .world-tab {
-            background: rgba(255, 255, 255, 0.25);
-            color: white;
-            border: none;
-            padding: 9px 16px;
-            border-radius: 14px 14px 0 0;
-            font-size: 0.92rem;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background 0.15s, color 0.15s;
-        }
-        .world-tab:hover {
-            background: rgba(255, 255, 255, 0.4);
-        }
-        .world-tab.active {
-            background: #ffeaa7;
-            color: #2f3542;
-        }
-
-        .modal-filters {
-            padding: 10px 14px;
-            background: #ffeaa7;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            border-bottom: 2px solid #fdcb6e;
-        }
-        .search-input {
-            flex: 1;
-            min-width: 170px;
-            padding: 8px 14px;
-            border-radius: 20px;
-            border: 2px solid #ff9f43;
-            font-size: 0.9rem;
-            outline: none;
-            user-select: text;
-            -webkit-user-select: text;
-        }
-        .gen-tabs {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            padding-bottom: 2px;
-        }
-        .gen-tab {
-            background: white;
-            border: 1px solid #ff9f43;
-            color: #333;
-            padding: 6px 11px;
-            border-radius: 15px;
-            font-size: 0.8rem;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-        .gen-tab.active {
-            background: #ff9f43;
-            color: white;
-        }
-        .poke-grid {
-            flex: 1;
-            overflow-y: auto;
-            padding: 14px;
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-            gap: 12px;
-            align-content: start;
-        }
-        .poke-card {
-            background: white;
-            border-radius: 14px;
-            padding: 10px 6px;
-            text-align: center;
-            box-shadow: 0 3px 8px rgba(0,0,0,0.08);
-            border: 2px solid #f1f2f6;
-            cursor: pointer;
-            transition: transform 0.15s, border-color 0.15s;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .poke-card:hover {
-            transform: translateY(-3px);
-            border-color: #ff4757;
-        }
-        .poke-card img {
-            width: 84px;
-            height: 84px;
-            object-fit: contain;
-        }
-        .poke-num {
-            font-size: 0.7rem;
-            color: #999;
-            font-weight: bold;
-        }
-        .poke-name {
-            font-size: 0.86rem;
-            font-weight: bold;
-            color: #2f3542;
-            margin-top: 4px;
-            word-break: keep-all;
-        }
-        .loading-box {
-            grid-column: 1 / -1;
-            text-align: center;
-            padding: 40px 10px;
-            color: #666;
-            font-weight: bold;
-            line-height: 1.6;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>포켓몬 크레용 색칠놀이</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#fdf6e3;color:#2f3542;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+button{font-family:inherit;font-weight:bold;font-size:.8rem;border:0;border-radius:18px;padding:7px 11px;background:#fff;color:#2f3542;cursor:pointer;touch-action:manipulation}
+button.on{background:#2e86de;color:#fff}
+header,#dock{display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap}
+header{background:#ff9f43}
+#main{flex:1;min-height:0;display:flex;gap:10px;padding:8px}
+.panel{background:#fff;border-radius:14px;overflow:hidden;position:relative;min-width:0;min-height:0}
+#ref{width:32%;border:4px solid #ff9f43;display:flex;flex-direction:column;align-items:center;padding:6px;gap:4px}
+#ref img{flex:1;min-height:0;width:100%;object-fit:contain}
+#paint{flex:1;display:flex;align-items:center;justify-content:center;touch-action:none}
+#stage{position:relative;box-shadow:0 2px 12px #0002}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#line,#stamp{pointer-events:none}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px;background:#2f3542cc;border-radius:20px;padding:4px}
+#dock{background:#ffeaa7;flex-wrap:nowrap;overflow-x:auto;min-height:60px}
+.c{flex:none;width:34px;height:46px;border-radius:14px 14px 4px 4px;padding:0;border:2px solid #0002}
+.c.on,.s.on{outline:4px solid #2f3542;outline-offset:-1px}
+.s{flex:none;font-size:1.7rem;padding:4px 7px}
+.modal{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:50;padding:10px}
+.modal.open{display:flex}
+.box{background:#fffdf7;border-radius:18px;padding:10px;max-width:860px;width:100%;max-height:100%;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}
+#q{flex:1;min-width:120px;padding:8px 14px;border-radius:20px;border:2px solid #ff9f43;user-select:text;-webkit-user-select:text}
+#grid{height:70vh;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;align-content:start}
+#grid button{display:flex;flex-direction:column;align-items:center;border:2px solid #eee}
+#grid img{width:80px;height:80px;object-fit:contain}
+#pal{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;width:min(100%,520px);margin:auto}
+#pal button{aspect-ratio:1;border-radius:3px;padding:0}
+#write{width:min(62vh,90vw);height:min(62vh,90vw);touch-action:none;background:#fff;border:4px solid #ff9f43;border-radius:14px;align-self:center}
+#rotate,#spin{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;font-size:1.3rem;font-weight:bold;background:#fdf6e3ee;z-index:100;flex-direction:column;gap:14px}
+#spin.open{display:flex}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+@media (max-height:500px){header,#dock{padding:3px 8px}button{padding:5px 8px;font-size:.72rem}.c{height:36px;width:30px}#dock{min-height:46px}.s{font-size:1.3rem}#write{width:56vh;height:56vh}}
+</style>
 </head>
 <body>
-
-    <div class="header">
-        <h1>🖍️ 캐릭터 크레용 색칠놀이</h1>
-        <div class="controls">
-            <button class="btn poke-btn" id="btnOpenPoke">🎨 캐릭터 선택</button>
-
-            <div class="slider-group" title="선 굵기와 디테일을 조절합니다">
-                <span>선 굵기</span>
-                <input type="range" id="lineWidthSlider" min="1" max="5" value="2" step="1">
-            </div>
-
-            <button class="btn active" id="modeFill">🪣 채우기</button>
-            <button class="btn" id="modeBrush">🖌️ 브러시</button>
-            <button class="btn shield-on" id="btnBgLock">🛡️ 배경보호 ON</button>
-            <button class="btn" id="btnUndo">↩️ 되돌리기</button>
-            <button class="btn" id="btnClear">🗑️ 지우기</button>
-            <button class="btn" id="btnSave">💾 저장</button>
-        </div>
-    </div>
-
-    <div class="main-area" id="mainArea">
-        <!-- 좌측 1:1 원본 영역 -->
-        <div class="reference-panel" id="refPanel" style="display: none;">
-            <img id="refImg" src="" alt="캐릭터 원본">
-            <div id="refName"></div>
-        </div>
-
-        <!-- 우측 1:1 색칠 영역 (확대/축소 및 이동 지원) -->
-        <div class="paint-panel full-width" id="paintPanel">
-            <div class="empty-guide" id="emptyGuide">
-                <span>🎨</span>
-                <p>포켓몬 · 슈퍼마리오 · 동물의 숲 · 디즈니<br>좋아하는 캐릭터를 골라 색칠해 보세요!</p>
-                <button class="guide-cta" id="btnGuidePoke">🎨 캐릭터 고르기</button>
-            </div>
-
-            <div class="zoom-stage" id="zoomStage">
-                <div class="canvas-wrapper" id="canvasWrapper">
-                    <canvas id="paintCanvas" width="400" height="400"></canvas>
-                    <canvas id="lineCanvas" width="400" height="400"></canvas>
-                </div>
-            </div>
-
-            <!-- 확대/축소 컨트롤 -->
-            <div class="zoom-controls" id="zoomControls" style="display: none;">
-                <button class="zoom-btn" id="btnZoomOut" title="축소">−</button>
-                <span class="zoom-label" id="zoomLabel" title="터치하면 100%로 초기화">100%</span>
-                <button class="zoom-btn" id="btnZoomIn" title="확대">+</button>
-            </div>
-        </div>
-    </div>
-
-    <div class="palette-dock">
-        <div class="crayon-box" id="crayonBox"></div>
-    </div>
-
-    <!-- 로딩 스피너 오버레이 -->
-    <div class="spinner-overlay" id="spinnerOverlay">
-        <div class="pokeball-spinner"></div>
-        <div class="spinner-text" id="spinnerText">도안 그리는 중...</div>
-    </div>
-
-    <!-- 통합 캐릭터 갤러리 모달 -->
-    <div class="modal-backdrop" id="pokeModal">
-        <div class="modal-box">
-            <div class="modal-header">
-                <h2>🎨 캐릭터 도감 갤러리 (터치하면 색칠 도안으로 변환!)</h2>
-                <button class="close-btn" id="btnClosePoke">✕</button>
-            </div>
-
-            <!-- 세계관 선택 탭 -->
-            <div class="world-tabs" id="worldTabs">
-                <button class="world-tab active" data-world="pokemon">🔴 포켓몬</button>
-                <button class="world-tab" data-world="mario">🍄 슈퍼마리오</button>
-                <button class="world-tab" data-world="ac">🍃 동물의 숲</button>
-                <button class="world-tab" data-world="disney">🏰 디즈니</button>
-            </div>
-
-            <div class="modal-filters">
-                <input type="text" class="search-input" id="pokeSearch" placeholder="캐릭터 이름 검색...">
-                <div class="gen-tabs" id="genTabs"></div>
-            </div>
-            <div class="poke-grid" id="pokeGrid"></div>
-        </div>
-    </div>
-
-    <script>
-        const paintCanvas = document.getElementById('paintCanvas');
-        const paintCtx = paintCanvas.getContext('2d', { willReadFrequently: true });
-        const lineCanvas = document.getElementById('lineCanvas');
-        const lineCtx = lineCanvas.getContext('2d', { willReadFrequently: true });
-        const emptyGuide = document.getElementById('emptyGuide');
-        const refPanel = document.getElementById('refPanel');
-        const refImg = document.getElementById('refImg');
-        const refName = document.getElementById('refName');
-        const paintPanel = document.getElementById('paintPanel');
-        const zoomStage = document.getElementById('zoomStage');
-        const zoomControls = document.getElementById('zoomControls');
-        const zoomLabel = document.getElementById('zoomLabel');
-        const spinnerOverlay = document.getElementById('spinnerOverlay');
-        const spinnerText = document.getElementById('spinnerText');
-
-        const lineWidthSlider = document.getElementById('lineWidthSlider');
-        const crayonBox = document.getElementById('crayonBox');
-
-        // 28가지 크레용 색상표
-        const colors = [
-            { name: '진빨강', hex: '#d63031' },
-            { name: '빨강', hex: '#ff3b30' },
-            { name: '다홍', hex: '#ff6b35' },
-            { name: '주황', hex: '#ff9500' },
-            { name: '귤색', hex: '#ffa801' },
-            { name: '노랑', hex: '#ffcc00' },
-            { name: '레몬', hex: '#ffeaa7' },
-            { name: '연두', hex: '#8ce99a' },
-            { name: '초록', hex: '#28cd41' },
-            { name: '진초록', hex: '#00b894' },
-            { name: '민트', hex: '#00c7be' },
-            { name: '청록', hex: '#00cec9' },
-            { name: '하늘', hex: '#5ac8fa' },
-            { name: '파랑', hex: '#007aff' },
-            { name: '남색', hex: '#364fc7' },
-            { name: '진청', hex: '#0984e3' },
-            { name: '보라', hex: '#af52de' },
-            { name: '진보라', hex: '#6c5ce7' },
-            { name: '분홍', hex: '#ff2d55' },
-            { name: '연분홍', hex: '#fd79a8' },
-            { name: '살구', hex: '#ffd8be' },
-            { name: '황토', hex: '#e17055' },
-            { name: '갈색', hex: '#8d5524' },
-            { name: '진갈색', hex: '#63320f' },
-            { name: '회색', hex: '#8e8e93' },
-            { name: '연회색', hex: '#b2bec3' },
-            { name: '검정', hex: '#2c2c2e' },
-            { name: '차콜', hex: '#b8b8b8' }
-        ];
-
-        let currentColor = colors[0].hex;
-        let currentMode = 'fill';
-        let protectBackground = true;
-        let isDrawing = false;
-        let lastX = 0;
-        let lastY = 0;
-        let loadedImg = null;
-        let historyStack = [];
-
-        let closedEdgeMap = null;
-        let backgroundMask = null;
-
-        // 줌 & 팬 상태 변수
-        let scale = 1;
-        let panX = 0;
-        let panY = 0;
-        const MIN_SCALE = 1;
-        const MAX_SCALE = 4;
-
-        let isPinching = false;
-        let initialPinchDist = 0;
-        let initialPinchScale = 1;
-        let lastPinchCenterX = 0;
-        let lastPinchCenterY = 0;
-
-        let isPanningMouse = false;
-        let panStartX = 0;
-        let panStartY = 0;
-
-        // 세계관별 데이터 캐시
-        let currentWorld = 'pokemon';
-        let currentSubFilter = 'popular';
-        let allSpeciesList = null;
-
-        // 1) 포켓몬 데이터
-        const popularPokemonIds = [
-            25, 1, 4, 7, 6, 9, 3, 133, 143, 149, 150, 151,
-            249, 250, 248, 257, 254, 260, 282, 373, 376, 382, 383, 384,
-            445, 448, 483, 484, 487, 493, 643, 644, 658, 700, 778, 888, 1007, 1008
-        ];
-        const koNameCache = {
-            1: '이상해씨', 4: '파이리', 7: '꼬부기', 25: '피카츄', 6: '리자몽', 9: '거북왕', 3: '이상해꽃',
-            133: '이브이', 143: '잠만보', 149: '망나뇽', 150: '뮤츠', 151: '뮤',
-            248: '마기라스', 249: '루기아', 250: '칠색조', 254: '나무킹', 257: '번치코', 260: '대짱이',
-            282: '가디안', 373: '보만다', 376: '메타그로스', 382: '가이오가', 383: '그란돈', 384: '레쿠쟈',
-            445: '한카리아스', 448: '루카리오', 483: '디아루가', 484: '펄기아', 487: '기라티나', 493: '아르세우스',
-            643: '레시라무', 644: '제크로무', 658: '개굴닌자', 700: '님피아', 778: '따라큐',
-            888: '자시안', 1007: '코라이돈', 1008: '미라이돈'
-        };
-
-        // 2) 슈퍼마리오 공식 2D 아트워크 & 캐릭터 목록 (GitHub CDN 기반 초고속 로딩)
-        const AMIIBO_IMG = (id) => `https://raw.githubusercontent.com/N3evin/AmiiboAPI/master/images/icon_${id}.png`;
-        const marioCharacters = [
-            { name: '마리오', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00000000-00000002') },
-            { name: '루이지', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00010000-000c0002') },
-            { name: '피치공주', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00020000-00040002') },
-            { name: '요시', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00030000-00050002') },
-            { name: '데이지공주', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00130000-02680102') },
-            { name: '키노피오', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('000a0000-00380102') },
-            { name: '로젤리나', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00040000-00140002') },
-            { name: '폴린', cat: 'hero', badge: '오디세이', img: AMIIBO_IMG('001c0000-03730102') },
-            { name: '고양이 마리오', cat: 'hero', badge: '3D 월드', img: AMIIBO_IMG('00000500-03a40102') },
-            { name: '고양이 피치', cat: 'hero', badge: '3D 월드', img: AMIIBO_IMG('00020200-03a50102') },
-            { name: '웨딩 마리오', cat: 'hero', badge: '오디세이', img: AMIIBO_IMG('00000400-03700102') },
-            { name: '웨딩 피치', cat: 'hero', badge: '오디세이', img: AMIIBO_IMG('00020100-03710102') },
-            { name: '동키콩', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00080000-00070002') },
-            { name: '디디콩', cat: 'hero', badge: '슈퍼마리오', img: AMIIBO_IMG('00090000-00130002') },
-            { name: '쿠파', cat: 'enemy', badge: '슈퍼마리오', img: AMIIBO_IMG('00050000-00150002') },
-            { name: '쿠파주니어', cat: 'enemy', badge: '슈퍼마리오', img: AMIIBO_IMG('00060000-003b0002') },
-            { name: '와리오', cat: 'enemy', badge: '슈퍼마리오', img: AMIIBO_IMG('00070000-001c0002') },
-            { name: '와루이지', cat: 'enemy', badge: '슈퍼마리오', img: AMIIBO_IMG('00140000-02690102') },
-            { name: '부끄부끄', cat: 'enemy', badge: '몬스터', img: AMIIBO_IMG('00150000-026a0102') },
-            { name: '엉금엉금', cat: 'enemy', badge: '몬스터', img: AMIIBO_IMG('00180000-03770102') },
-            { name: '굼바', cat: 'enemy', badge: '몬스터', img: AMIIBO_IMG('00170000-03760102') },
-            { name: '뻐끔플라워', cat: 'enemy', badge: '몬스터', img: AMIIBO_IMG('00190000-037e0002') },
-            { name: '마귀 (카멕)', cat: 'enemy', badge: '몬스터', img: AMIIBO_IMG('001b0000-03810102') }
-        ];
-
-        // 3) 동물의 숲 공식 2D 일러스트 목록 (GitHub CDN 기반 초고속 로딩 - 깔끔한 2D 선화 변환!)
-        const acCharacters = [
-            { name: '여울', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01810000-02440502') },
-            { name: '너굴', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01800000-02450502') },
-            { name: '콩돌이 & 밤돌이', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('018d0000-02510502') },
-            { name: 'K.K. (토타케케)', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01820000-02460502') },
-            { name: '고순이', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01830000-02470502') },
-            { name: '부엉', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01890000-024d0502') },
-            { name: '부옥', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('018a0000-024e0502') },
-            { name: '갑돌', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('018e0000-02520502') },
-            { name: '도루묵씨', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('018b0000-024f0502') },
-            { name: '낯선고양이', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('018f0000-02530502') },
-            { name: '리포', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01850000-02490502') },
-            { name: '리사', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01840000-02480502') },
-            { name: '켄트', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01870000-024b0502') },
-            { name: '솜이', cat: 'npc', badge: '스페셜 NPC', img: AMIIBO_IMG('01880000-024c0502') },
-            // 인기 마을 주민 (공식 2D 카드 일러스트)
-            { name: '잭슨', cat: 'villager', badge: '고양이 주민', img: AMIIBO_IMG('01c60001-03de0502') },
-            { name: '쭈니', cat: 'villager', badge: '다람쥐 주민', img: AMIIBO_IMG('03a60001-016f0502') },
-            { name: '미애', cat: 'villager', badge: '아기곰 주민', img: AMIIBO_IMG('02310001-03dd0502') },
-            { name: '모니카', cat: 'villager', badge: '늑대 주민', img: AMIIBO_IMG('04710001-03df0502') },
-            { name: '래미', cat: 'villager', badge: '염소 주민', img: AMIIBO_IMG('02bd0001-03e00502') },
-            { name: '차둘', cat: 'villager', badge: '양 주민', img: AMIIBO_IMG('03910001-03e10502') },
-            { name: '패치', cat: 'villager', badge: '아기곰 주민', img: AMIIBO_IMG('021e0001-01a30502') },
-            { name: '클레오', cat: 'villager', badge: '고양이 주민', img: AMIIBO_IMG('01b20001-011f0502') },
-            { name: '솔미', cat: 'villager', badge: '사슴 주민', img: AMIIBO_IMG('02410001-00770502') },
-            { name: '피터', cat: 'villager', badge: '사슴 주민', img: AMIIBO_IMG('02430001-010c0502') },
-            { name: '히죽', cat: 'villager', badge: '고양이 주민', img: AMIIBO_IMG('01a90001-00760502') },
-            { name: '부케', cat: 'villager', badge: '고양이 주민', img: AMIIBO_IMG('01ad0001-01eb0502') },
-            { name: '스트로베리', cat: 'villager', badge: '코뿔소 주민', img: AMIIBO_IMG('03750001-01850502') },
-            { name: '문리나', cat: 'villager', badge: '문어 주민', img: AMIIBO_IMG('031c0001-01510502') },
-            { name: '탁호', cat: 'villager', badge: '문어 주민', img: AMIIBO_IMG('031d0001-01cb0502') },
-            { name: '귀오미', cat: 'villager', badge: '오리 주민', img: AMIIBO_IMG('02690001-00c70502') },
-            { name: '메이첼', cat: 'villager', badge: '아기곰 주민', img: AMIIBO_IMG('021f0001-018a0502') },
-            { name: '카라멜', cat: 'villager', badge: '강아지 주민', img: AMIIBO_IMG('024d0001-01a20502') },
-            { name: '릴리안', cat: 'villager', badge: '토끼 주민', img: AMIIBO_IMG('03610001-00a10502') },
-            { name: '프랑소와', cat: 'villager', badge: '토끼 주민', img: AMIIBO_IMG('036a0001-01930502') },
-            { name: '크리스틴', cat: 'villager', badge: '토끼 주민', img: AMIIBO_IMG('036b0001-01940502') },
-            { name: '아폴로', cat: 'villager', badge: '독수리 주민', img: AMIIBO_IMG('02720001-01910502') }
-        ];
-
-        // 4) 디즈니: 색칠놀이 도안으로 선이 깔끔하게 따지는 2D 클래식 일러스트 중심 큐레이션!
-        const disney2DCurated = [
-            { ko: '미키 마우스', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/9/99/Mickey_Mouse_Disney_3.jpeg' },
-            { ko: '미니 마우스', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/3/36/Minnie_Mouse_pose_.jpg' },
-            { ko: '도널드 덕', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/d/db/Donald_Duck_Iconic.png' },
-            { ko: '데이지 덕', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/2/26/Daisy_Duck_transparent.png' },
-            { ko: '구피', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/2/27/Goofy_transparent.png' },
-            { ko: '플루토', cat: 'classic', badge: '미키와 친구들', img: 'https://static.wikia.nocookie.net/disney/images/4/49/Pluto_transparent.png' },
-            { ko: '곰돌이 푸', cat: 'classic', badge: '곰돌이 푸', img: 'https://static.wikia.nocookie.net/disney/images/6/6e/Winnie_The_Pooh.png' },
-            { ko: '티거', cat: 'classic', badge: '곰돌이 푸', img: 'https://static.wikia.nocookie.net/disney/images/4/42/Tigger_pose.png' },
-            { ko: '피글렛', cat: 'classic', badge: '곰돌이 푸', img: 'https://static.wikia.nocookie.net/disney/images/0/05/Piglet_pose.png' },
-            { ko: '이요르', cat: 'classic', badge: '곰돌이 푸', img: 'https://static.wikia.nocookie.net/disney/images/0/09/Eeyore_pose.png' },
-            { ko: '스티치', cat: 'classic', badge: '릴로와 스티치', img: 'https://static.wikia.nocookie.net/disney/images/3/3a/Stitch_%28Lilo_%26_Stitch%29.svg' },
-            { ko: '심바', cat: 'classic', badge: '라이온 킹', img: 'https://static.wikia.nocookie.net/disney/images/3/37/Profile_-_Simba.jpeg' },
-            { ko: '덤보', cat: 'classic', badge: '덤보', img: 'https://static.wikia.nocookie.net/disney/images/9/9e/Profile_-_Dumbo.jpeg' },
-            { ko: '밤비', cat: 'classic', badge: '밤비', img: 'https://static.wikia.nocookie.net/disney/images/0/02/Profile_-_Bambi.jpeg' },
-            { ko: '마리', cat: 'classic', badge: '아리스토캣', img: 'https://static.wikia.nocookie.net/disney/images/3/3a/Profile_-_Marie.jpeg' },
-            { ko: '피터팬', cat: 'classic', badge: '피터팬', img: 'https://static.wikia.nocookie.net/disney/images/1/13/Profile_-_Peter_Pan.jpeg' },
-            { ko: '팅커벨', cat: 'princess', badge: '피터팬', img: 'https://static.wikia.nocookie.net/disney/images/c/c8/Profile_-_Tinker_Bell.jpeg' },
-            { ko: '지니', cat: 'classic', badge: '알라딘', img: 'https://static.wikia.nocookie.net/disney/images/7/71/Profile_-_Genie.jpeg' },
-            // 2D 클래식 프린세스
-            { ko: '신데렐라', cat: 'princess', badge: '디즈니 프린세스', img: 'https://static.wikia.nocookie.net/disney/images/a/a3/Profile_-_Cinderella.jpeg' },
-            { ko: '백설공주', cat: 'princess', badge: '디즈니 프린세스', img: 'https://static.wikia.nocookie.net/disney/images/3/31/Profile_-_Snow_White.jpeg' },
-            { ko: '에리얼 (인어공주)', cat: 'princess', badge: '인어공주', img: 'https://static.wikia.nocookie.net/disney/images/2/26/Profile_-_Ariel.jpeg' },
-            { ko: '벨 (미녀와 야수)', cat: 'princess', badge: '미녀와 야수', img: 'https://static.wikia.nocookie.net/disney/images/1/1b/Profile_-_Belle.jpeg' },
-            { ko: '자스민', cat: 'princess', badge: '알라딘', img: 'https://static.wikia.nocookie.net/disney/images/c/cd/Profile_-_Jasmine.jpeg' },
-            { ko: '오로라 공주', cat: 'princess', badge: '잠자는 숲속의 공주', img: 'https://static.wikia.nocookie.net/disney/images/1/13/Profile_-_Aurora.jpeg' },
-            { ko: '뮬란', cat: 'princess', badge: '뮬란', img: 'https://static.wikia.nocookie.net/disney/images/a/a2/Profile_-_Mulan.jpeg' },
-            { ko: '엘사 (2D 일러스트)', cat: 'princess', badge: '겨울왕국', img: 'https://static.wikia.nocookie.net/disney/images/9/95/Profile_-_Elsa.jpeg' },
-            { ko: '안나 (2D 일러스트)', cat: 'princess', badge: '겨울왕국', img: 'https://static.wikia.nocookie.net/disney/images/0/0f/Profile_-_Anna.jpeg' },
-            { ko: '올라프', cat: 'princess', badge: '겨울왕국', img: 'https://static.wikia.nocookie.net/disney/images/5/53/Profile_-_Olaf.jpeg' },
-            { ko: '라푼젤', cat: 'princess', badge: '라푼젤', img: 'https://static.wikia.nocookie.net/disney/images/1/1c/Profile_-_Rapunzel.jpeg' }
-        ];
-
-        // 타임아웃 지원 안전 fetch 헬퍼
-        async function fetchWithTimeout(url, timeoutMs = 6000) {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
-            try {
-                const res = await fetch(url, { signal: controller.signal });
-                clearTimeout(timer);
-                return res;
-            } catch (e) {
-                clearTimeout(timer);
-                throw e;
-            }
-        }
-
-        function showSpinner(msg = '도안 그리는 중...') {
-            spinnerText.textContent = msg;
-            spinnerOverlay.classList.add('active');
-        }
-
-        function hideSpinner() {
-            spinnerOverlay.classList.remove('active');
-        }
-
-        function updateZoomTransform(smooth = true) {
-            if (scale <= 1) {
-                scale = 1;
-                panX = 0;
-                panY = 0;
-            } else {
-                const maxPanX = (paintCanvas.width * (scale - 1)) / 2 + 40;
-                const maxPanY = (paintCanvas.height * (scale - 1)) / 2 + 40;
-                panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
-                panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
-            }
-
-            if (smooth) {
-                zoomStage.classList.remove('no-transition');
-            } else {
-                zoomStage.classList.add('no-transition');
-            }
-            zoomStage.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
-            zoomLabel.textContent = `${Math.round(scale * 100)}%`;
-        }
-
-        function resetZoom() {
-            scale = 1;
-            panX = 0;
-            panY = 0;
-            updateZoomTransform(true);
-        }
-
-        document.getElementById('btnZoomIn').addEventListener('click', () => {
-            scale = Math.min(MAX_SCALE, +(scale + 0.4).toFixed(2));
-            updateZoomTransform(true);
-        });
-
-        document.getElementById('btnZoomOut').addEventListener('click', () => {
-            scale = Math.max(MIN_SCALE, +(scale - 0.4).toFixed(2));
-            updateZoomTransform(true);
-        });
-
-        zoomLabel.addEventListener('click', resetZoom);
-
-        paintPanel.addEventListener('wheel', (e) => {
-            if (!loadedImg) return;
-            e.preventDefault();
-            const delta = e.deltaY < 0 ? 0.25 : -0.25;
-            scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, +(scale + delta).toFixed(2)));
-            updateZoomTransform(true);
-        }, { passive: false });
-
-        function initPalette() {
-            colors.forEach((c, idx) => {
-                const crayon = document.createElement('div');
-                crayon.className = 'crayon' + (idx === 0 ? ' selected' : '');
-                crayon.style.backgroundColor = c.hex;
-                crayon.style.setProperty('--crayon-color', c.hex);
-                crayon.title = c.name;
-
-                const label = document.createElement('div');
-                label.className = 'crayon-label';
-                crayon.appendChild(label);
-
-                crayon.addEventListener('click', () => {
-                    document.querySelectorAll('.crayon').forEach(el => el.classList.remove('selected'));
-                    crayon.classList.add('selected');
-                    currentColor = c.hex;
-                });
-                crayonBox.appendChild(crayon);
-            });
-
-            const eraser = document.createElement('div');
-            eraser.className = 'crayon eraser';
-            eraser.title = '하얀 지우개';
-            const eLabel = document.createElement('div');
-            eLabel.className = 'crayon-label';
-            eraser.appendChild(eLabel);
-            eraser.addEventListener('click', () => {
-                document.querySelectorAll('.crayon').forEach(el => el.classList.remove('selected'));
-                eraser.classList.add('selected');
-                currentColor = '#ffffff';
-            });
-            crayonBox.appendChild(eraser);
-        }
-
-        function clearPaintCanvas() {
-            paintCtx.fillStyle = '#ffffff';
-            paintCtx.fillRect(0, 0, paintCanvas.width, paintCanvas.height);
-        }
-
-        function saveHistory() {
-            if (historyStack.length > 20) historyStack.shift();
-            historyStack.push(paintCtx.getImageData(0, 0, paintCanvas.width, paintCanvas.height));
-        }
-
-        // CORS 차단 우회 포함 안전 이미지 로더
-        function loadCharacterImage(url, nameStr) {
-            showSpinner(`${nameStr} 불러오는 중...`);
-            const img = new Image();
-            img.crossOrigin = 'Anonymous';
-
-            img.onload = () => {
-                loadedImg = img;
-                emptyGuide.style.display = 'none';
-                paintPanel.classList.remove('full-width');
-                zoomControls.style.display = 'flex';
-
-                refImg.src = img.src;
-                refName.textContent = nameStr;
-                refPanel.style.display = 'flex';
-
-                resetZoom();
-
-                requestAnimationFrame(() => {
-                    setTimeout(() => {
-                        fitAndProcessImage();
-                        hideSpinner();
-                    }, 40);
-                });
-            };
-
-            img.onerror = () => {
-                if (!url.includes('wsrv.nl')) {
-                    const proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(url)}&output=png`;
-                    loadCharacterImage(proxyUrl, nameStr);
-                } else {
-                    hideSpinner();
-                    alert('이 캐릭터 이미지는 보안 정책으로 불러올 수 없습니다. 다른 캐릭터를 선택해 주세요!');
-                }
-            };
-
-            img.src = url;
-        }
-
-        let sliderTimer = null;
-        lineWidthSlider.addEventListener('input', () => {
-            if (!loadedImg) return;
-            clearTimeout(sliderTimer);
-            sliderTimer = setTimeout(() => {
-                showSpinner('선 굵기 조절 중...');
-                requestAnimationFrame(() => {
-                    setTimeout(() => {
-                        processLineArt();
-                        hideSpinner();
-                    }, 20);
-                });
-            }, 80);
-        });
-
-        function fitAndProcessImage() {
-            const availW = paintPanel.clientWidth - 24;
-            const availH = paintPanel.clientHeight - 24;
-
-            const targetBox = Math.max(220, Math.min(availW, availH, 760));
-            const ratio = Math.min(targetBox / loadedImg.width, targetBox / loadedImg.height);
-            const w = Math.floor(loadedImg.width * ratio);
-            const h = Math.floor(loadedImg.height * ratio);
-
-            paintCanvas.width = lineCanvas.width = w;
-            paintCanvas.height = lineCanvas.height = h;
-
-            historyStack = [];
-            clearPaintCanvas();
-            processLineArt();
-            saveHistory();
-        }
-
-        function processLineArt() {
-            const w = lineCanvas.width;
-            const h = lineCanvas.height;
-
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = w;
-            tempCanvas.height = h;
-            const tCtx = tempCanvas.getContext('2d');
-            const pad = 10;
-            tCtx.drawImage(loadedImg, pad, pad, w - pad * 2, h - pad * 2);
-
-            const srcData = tCtx.getImageData(0, 0, w, h).data;
-            const total = w * h;
-
-            const rBuf = new Float32Array(total);
-            const gBuf = new Float32Array(total);
-            const bBuf = new Float32Array(total);
-            const alphaBuf = new Uint8Array(total);
-
-            for (let i = 0; i < total; i++) {
-                const idx = i * 4;
-                alphaBuf[i] = srcData[idx + 3];
-                const alpha = srcData[idx + 3] / 255;
-                rBuf[i] = srcData[idx] * alpha + 255 * (1 - alpha);
-                gBuf[i] = srcData[idx + 1] * alpha + 255 * (1 - alpha);
-                bBuf[i] = srcData[idx + 2] * alpha + 255 * (1 - alpha);
-            }
-
-            const sliderVal = parseInt(lineWidthSlider.value, 10);
-            const edgeThreshold = 35 + (sliderVal - 1) * 18;
-            const rawBinary = new Uint8Array(total);
-
-            for (let y = 1; y < h - 1; y++) {
-                for (let x = 1; x < w - 1; x++) {
-                    const pos = y * w + x;
-                    const channels = [rBuf, gBuf, bBuf];
-                    let maxGrad = 0;
-
-                    for (let c = 0; c < 3; c++) {
-                        const ch = channels[c];
-                        const tl = ch[(y - 1) * w + (x - 1)], tc = ch[(y - 1) * w + x], tr = ch[(y - 1) * w + (x + 1)];
-                        const ml = ch[y * w + (x - 1)],                                   mr = ch[y * w + (x + 1)];
-                        const bl = ch[(y + 1) * w + (x - 1)], bc = ch[(y + 1) * w + x], br = ch[(y + 1) * w + (x + 1)];
-
-                        const gx = -tl + tr - 2 * ml + 2 * mr - bl + br;
-                        const gy = -tl - 2 * tc - tr + bl + 2 * bc + br;
-                        const grad = Math.hypot(gx, gy);
-                        if (grad > maxGrad) maxGrad = grad;
-                    }
-
-                    const lum = 0.299 * rBuf[pos] + 0.587 * gBuf[pos] + 0.114 * bBuf[pos];
-                    if (maxGrad > edgeThreshold || lum < 55) {
-                        rawBinary[pos] = 1;
-                    }
-                }
-            }
-
-            const visited = new Uint8Array(total);
-            const cleanBinary = new Uint8Array(total);
-            const compQueue = new Int32Array(total);
-            const minComponentSize = sliderVal * 5;
-
-            for (let i = 0; i < total; i++) {
-                if (rawBinary[i] === 1 && visited[i] === 0) {
-                    let head = 0, tail = 0;
-                    visited[i] = 1;
-                    compQueue[tail++] = i;
-
-                    while (head < tail) {
-                        const p = compQueue[head++];
-                        const px = p % w;
-                        const py = (p - px) / w;
-
-                        for (let dy = -1; dy <= 1; dy++) {
-                            const ny = py + dy;
-                            if (ny < 0 || ny >= h) continue;
-                            for (let dx = -1; dx <= 1; dx++) {
-                                const nx = px + dx;
-                                if (nx < 0 || nx >= w) continue;
-                                const np = ny * w + nx;
-                                if (rawBinary[np] === 1 && visited[np] === 0) {
-                                    visited[np] = 1;
-                                    compQueue[tail++] = np;
-                                }
-                            }
-                        }
-                    }
-
-                    if (tail >= minComponentSize) {
-                        for (let k = 0; k < tail; k++) {
-                            cleanBinary[compQueue[k]] = 1;
-                        }
-                    }
-                }
-            }
-
-            const finalBinary = new Uint8Array(total);
-            const dilateRadius = sliderVal >= 4 ? 1 : 0;
-
-            for (let y = 0; y < h; y++) {
-                for (let x = 0; x < w; x++) {
-                    const pos = y * w + x;
-                    if (cleanBinary[pos] === 1) {
-                        finalBinary[pos] = 1;
-                        if (dilateRadius > 0) {
-                            for (let dy = -dilateRadius; dy <= dilateRadius; dy++) {
-                                const ny = y + dy;
-                                if (ny < 0 || ny >= h) continue;
-                                for (let dx = -dilateRadius; dx <= dilateRadius; dx++) {
-                                    const nx = x + dx;
-                                    if (nx < 0 || nx >= w) continue;
-                                    finalBinary[ny * w + nx] = 1;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            const outImg = lineCtx.createImageData(w, h);
-            const out = outImg.data;
-            closedEdgeMap = new Uint8Array(total);
-
-            for (let i = 0; i < total; i++) {
-                const idx = i * 4;
-                if (finalBinary[i] === 1) {
-                    out[idx] = 25;
-                    out[idx + 1] = 25;
-                    out[idx + 2] = 28;
-                    out[idx + 3] = 255;
-                    closedEdgeMap[i] = 1;
-                } else {
-                    out[idx + 3] = 0;
-                }
-            }
-            lineCtx.putImageData(outImg, 0, 0);
-
-            backgroundMask = new Uint8Array(total);
-            const queue = new Int32Array(total);
-            let head = 0, tail = 0;
-
-            for (let x = 0; x < w; x++) {
-                if (closedEdgeMap[x] === 0) { backgroundMask[x] = 1; queue[tail++] = x; }
-                const bottom = (h - 1) * w + x;
-                if (closedEdgeMap[bottom] === 0) { backgroundMask[bottom] = 1; queue[tail++] = bottom; }
-            }
-            for (let y = 1; y < h - 1; y++) {
-                const left = y * w;
-                if (closedEdgeMap[left] === 0) { backgroundMask[left] = 1; queue[tail++] = left; }
-                const right = y * w + (w - 1);
-                if (closedEdgeMap[right] === 0) { backgroundMask[right] = 1; queue[tail++] = right; }
-            }
-
-            while (head < tail) {
-                const pos = queue[head++];
-                const x = pos % w;
-                const y = (pos - x) / w;
-
-                if (x > 0 && backgroundMask[pos - 1] === 0 && closedEdgeMap[pos - 1] === 0) {
-                    backgroundMask[pos - 1] = 1; queue[tail++] = pos - 1;
-                }
-                if (x < w - 1 && backgroundMask[pos + 1] === 0 && closedEdgeMap[pos + 1] === 0) {
-                    backgroundMask[pos + 1] = 1; queue[tail++] = pos + 1;
-                }
-                if (y > 0 && backgroundMask[pos - w] === 0 && closedEdgeMap[pos - w] === 0) {
-                    backgroundMask[pos - w] = 1; queue[tail++] = pos - w;
-                }
-                if (y < h - 1 && backgroundMask[pos + w] === 0 && closedEdgeMap[pos + w] === 0) {
-                    backgroundMask[pos + w] = 1; queue[tail++] = pos + w;
-                }
-            }
-
-            for (let i = 0; i < total; i++) {
-                if (backgroundMask[i] === 0 && closedEdgeMap[i] === 0 && alphaBuf[i] < 50) {
-                    backgroundMask[i] = 1;
-                }
-            }
-        }
-
-        function hexToRgb(hex) {
-            const bigint = parseInt(hex.slice(1), 16);
-            return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
-        }
-
-        function floodFill(startX, startY, fillHex) {
-            if (!loadedImg) return;
-            const w = paintCanvas.width;
-            const h = paintCanvas.height;
-            startX = Math.floor(startX);
-            startY = Math.floor(startY);
-
-            if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
-            const startPos = startY * w + startX;
-
-            if (closedEdgeMap && closedEdgeMap[startPos] === 1) return;
-            if (protectBackground && backgroundMask && backgroundMask[startPos] === 1) return;
-
-            const imgData = paintCtx.getImageData(0, 0, w, h);
-            const data = imgData.data;
-            const [fillR, fillG, fillB] = hexToRgb(fillHex);
-
-            const startIdx = startPos * 4;
-            const targetR = data[startIdx];
-            const targetG = data[startIdx + 1];
-            const targetB = data[startIdx + 2];
-
-            if (targetR === fillR && targetG === fillG && targetB === fillB) return;
-
-            const visited = new Uint8Array(w * h);
-            const stack = [startPos];
-            visited[startPos] = 1;
-            const tolerance = 25;
-
-            while (stack.length > 0) {
-                const pos = stack.pop();
-                const x = pos % w;
-                const y = (pos - x) / w;
-
-                const idx = pos * 4;
-                data[idx] = fillR;
-                data[idx + 1] = fillG;
-                data[idx + 2] = fillB;
-                data[idx + 3] = 255;
-
-                if (closedEdgeMap && closedEdgeMap[pos] === 1) continue;
-
-                const neighbors = [];
-                if (x > 0) neighbors.push(pos - 1);
-                if (x < w - 1) neighbors.push(pos + 1);
-                if (y > 0) neighbors.push(pos - w);
-                if (y < h - 1) neighbors.push(pos + w);
-
-                for (let i = 0; i < neighbors.length; i++) {
-                    const nPos = neighbors[i];
-                    if (visited[nPos]) continue;
-                    if (protectBackground && backgroundMask && backgroundMask[nPos] === 1) continue;
-
-                    const nIdx = nPos * 4;
-                    if (
-                        Math.abs(data[nIdx] - targetR) <= tolerance &&
-                        Math.abs(data[nIdx + 1] - targetG) <= tolerance &&
-                        Math.abs(data[nIdx + 2] - targetB) <= tolerance
-                    ) {
-                        visited[nPos] = 1;
-                        stack.push(nPos);
-                    }
-                }
-            }
-
-            paintCtx.putImageData(imgData, 0, 0);
-            saveHistory();
-        }
-
-        function drawBrushSegment(x0, y0, x1, y1) {
-            if (!loadedImg) return;
-            const w = paintCanvas.width;
-            const h = paintCanvas.height;
-            const [r, g, b] = hexToRgb(currentColor);
-            const brushRadius = Math.max(3, Math.round(7 / Math.sqrt(scale)));
-
-            const imgData = paintCtx.getImageData(0, 0, w, h);
-            const data = imgData.data;
-
-            const dist = Math.hypot(x1 - x0, y1 - y0);
-            const steps = Math.max(1, Math.ceil(dist));
-
-            for (let s = 0; s <= steps; s++) {
-                const t = s / steps;
-                const cx = Math.round(x0 + (x1 - x0) * t);
-                const cy = Math.round(y0 + (y1 - y0) * t);
-
-                for (let dy = -brushRadius; dy <= brushRadius; dy++) {
-                    const py = cy + dy;
-                    if (py < 0 || py >= h) continue;
-                    for (let dx = -brushRadius; dx <= brushRadius; dx++) {
-                        if (dx * dx + dy * dy > brushRadius * brushRadius) continue;
-                        const px = cx + dx;
-                        if (px < 0 || px >= w) continue;
-
-                        const pos = py * w + px;
-                        if (protectBackground && backgroundMask && backgroundMask[pos] === 1) continue;
-
-                        const idx = pos * 4;
-                        data[idx] = r;
-                        data[idx + 1] = g;
-                        data[idx + 2] = b;
-                        data[idx + 3] = 255;
-                    }
-                }
-            }
-
-            paintCtx.putImageData(imgData, 0, 0);
-        }
-
-        function getCanvasCoords(clientX, clientY) {
-            const rect = paintCanvas.getBoundingClientRect();
-            return {
-                x: (clientX - rect.left) * (paintCanvas.width / rect.width),
-                y: (clientY - rect.top) * (paintCanvas.height / rect.height)
-            };
-        }
-
-        paintCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-        paintCanvas.addEventListener('mousedown', (e) => {
-            if (!loadedImg) return;
-            if (e.button === 1 || e.button === 2) {
-                isPanningMouse = true;
-                panStartX = e.clientX - panX;
-                panStartY = e.clientY - panY;
-                return;
-            }
-            const { x, y } = getCanvasCoords(e.clientX, e.clientY);
-            if (currentMode === 'fill') {
-                floodFill(x, y, currentColor);
-            } else {
-                isDrawing = true;
-                lastX = x;
-                lastY = y;
-                drawBrushSegment(x, y, x, y);
-            }
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (isPanningMouse) {
-                panX = e.clientX - panStartX;
-                panY = e.clientY - panStartY;
-                updateZoomTransform(false);
-                return;
-            }
-            if (!isDrawing || currentMode !== 'brush' || !loadedImg) return;
-            const { x, y } = getCanvasCoords(e.clientX, e.clientY);
-            drawBrushSegment(lastX, lastY, x, y);
-            lastX = x;
-            lastY = y;
-        });
-
-        window.addEventListener('mouseup', () => {
-            if (isPanningMouse) isPanningMouse = false;
-            if (isDrawing) {
-                isDrawing = false;
-                saveHistory();
-            }
-        });
-
-        paintPanel.addEventListener('touchstart', (e) => {
-            if (!loadedImg) return;
-            if (e.touches.length === 2) {
-                e.preventDefault();
-                isDrawing = false;
-                isPinching = true;
-                const t1 = e.touches[0];
-                const t2 = e.touches[1];
-                initialPinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-                initialPinchScale = scale;
-                lastPinchCenterX = (t1.clientX + t2.clientX) / 2;
-                lastPinchCenterY = (t1.clientY + t2.clientY) / 2;
-                return;
-            }
-
-            if (e.touches.length === 1 && !isPinching && e.target === paintCanvas) {
-                e.preventDefault();
-                const touch = e.touches[0];
-                const { x, y } = getCanvasCoords(touch.clientX, touch.clientY);
-                if (currentMode === 'fill') {
-                    floodFill(x, y, currentColor);
-                } else {
-                    isDrawing = true;
-                    lastX = x;
-                    lastY = y;
-                    drawBrushSegment(x, y, x, y);
-                }
-            }
-        }, { passive: false });
-
-        paintPanel.addEventListener('touchmove', (e) => {
-            if (!loadedImg) return;
-            if (e.touches.length === 2 && isPinching) {
-                e.preventDefault();
-                const t1 = e.touches[0];
-                const t2 = e.touches[1];
-                const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-                const centerX = (t1.clientX + t2.clientX) / 2;
-                const centerY = (t1.clientY + t2.clientY) / 2;
-
-                if (initialPinchDist > 0) {
-                    const nextScale = initialPinchScale * (dist / initialPinchDist);
-                    scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, nextScale));
-                }
-                panX += (centerX - lastPinchCenterX);
-                panY += (centerY - lastPinchCenterY);
-                lastPinchCenterX = centerX;
-                lastPinchCenterY = centerY;
-
-                updateZoomTransform(false);
-                return;
-            }
-
-            if (e.touches.length === 1 && isDrawing && currentMode === 'brush') {
-                e.preventDefault();
-                const touch = e.touches[0];
-                const { x, y } = getCanvasCoords(touch.clientX, touch.clientY);
-                drawBrushSegment(lastX, lastY, x, y);
-                lastX = x;
-                lastY = y;
-            }
-        }, { passive: false });
-
-        paintPanel.addEventListener('touchend', (e) => {
-            if (e.touches.length < 2) isPinching = false;
-            if (e.touches.length === 0 && isDrawing) {
-                isDrawing = false;
-                saveHistory();
-            }
-        });
-
-        const modeFillBtn = document.getElementById('modeFill');
-        const modeBrushBtn = document.getElementById('modeBrush');
-        const btnBgLock = document.getElementById('btnBgLock');
-
-        modeFillBtn.addEventListener('click', () => {
-            currentMode = 'fill';
-            modeFillBtn.classList.add('active');
-            modeBrushBtn.classList.remove('active');
-        });
-
-        modeBrushBtn.addEventListener('click', () => {
-            currentMode = 'brush';
-            modeBrushBtn.classList.add('active');
-            modeFillBtn.classList.remove('active');
-        });
-
-        btnBgLock.addEventListener('click', () => {
-            protectBackground = !protectBackground;
-            if (protectBackground) {
-                btnBgLock.classList.add('shield-on');
-                btnBgLock.textContent = '🛡️ 배경보호 ON';
-            } else {
-                btnBgLock.classList.remove('shield-on');
-                btnBgLock.textContent = '🛡️ 배경보호 OFF';
-            }
-        });
-
-        document.getElementById('btnUndo').addEventListener('click', () => {
-            if (historyStack.length > 1) {
-                historyStack.pop();
-                const prev = historyStack[historyStack.length - 1];
-                paintCtx.putImageData(prev, 0, 0);
-            }
-        });
-
-        document.getElementById('btnClear').addEventListener('click', () => {
-            if (!loadedImg) return;
-            clearPaintCanvas();
-            saveHistory();
-        });
-
-        document.getElementById('btnSave').addEventListener('click', () => {
-            if (!loadedImg) return;
-            const merged = document.createElement('canvas');
-            merged.width = paintCanvas.width;
-            merged.height = paintCanvas.height;
-            const mCtx = merged.getContext('2d');
-            mCtx.drawImage(paintCanvas, 0, 0);
-            mCtx.drawImage(lineCanvas, 0, 0);
-
-            const link = document.createElement('a');
-            link.download = `${refName.textContent || '캐릭터'}_색칠작품.png`;
-            link.href = merged.toDataURL('image/png');
-            link.click();
-        });
-
-        // ========================
-        // 통합 캐릭터 갤러리 로직
-        // ========================
-        const pokeModal = document.getElementById('pokeModal');
-        const pokeGrid = document.getElementById('pokeGrid');
-        const pokeSearch = document.getElementById('pokeSearch');
-        const genTabs = document.getElementById('genTabs');
-        const worldTabs = document.getElementById('worldTabs');
-
-        function renderSubTabs(world) {
-            genTabs.innerHTML = '';
-            let tabs = [];
-            if (world === 'pokemon') {
-                pokeSearch.placeholder = '포켓몬 이름 또는 번호 검색 (예: 피카츄, 레쿠쟈)';
-                tabs = [
-                    { key: 'popular', label: '인기 전설·스타팅' },
-                    { key: '1-151', label: '1세대 (관동)' },
-                    { key: '152-251', label: '2세대 (성도)' },
-                    { key: '252-386', label: '3세대 (호연)' },
-                    { key: '387-493', label: '4세대 (신오)' },
-                    { key: '494-649', label: '5세대 (하나)' },
-                    { key: '650-809', label: '6~7세대' },
-                    { key: '810-1025', label: '8~9세대' }
-                ];
-            } else if (world === 'mario') {
-                pokeSearch.placeholder = '마리오 캐릭터 검색 (예: 마리오, 요시, 피치, 쿠파)';
-                tabs = [
-                    { key: 'all', label: '전체 마리오 캐릭터' },
-                    { key: 'hero', label: '주인공·공주' },
-                    { key: 'enemy', label: '쿠파·몬스터' }
-                ];
-            } else if (world === 'ac') {
-                pokeSearch.placeholder = '동물의 숲 주민 검색 (예: 여울, 너굴, 쭈니, 잭슨)';
-                tabs = [
-                    { key: 'all', label: '전체 캐릭터' },
-                    { key: 'npc', label: '스페셜 NPC (여울·너굴)' },
-                    { key: 'villager', label: '인기 마을 주민' }
-                ];
-            } else if (world === 'disney') {
-                pokeSearch.placeholder = '디즈니 2D 캐릭터 검색 (예: 미키, 푸, 스티치, 에리얼, 엘사)';
-                tabs = [
-                    { key: 'all', label: '전체 2D 도안 모음' },
-                    { key: 'classic', label: '미키·푸·클래식 2D' },
-                    { key: 'princess', label: '프린세스 & 겨울왕국' }
-                ];
-            }
-
-            tabs.forEach((t, idx) => {
-                const btn = document.createElement('button');
-                btn.className = 'gen-tab' + (idx === 0 ? ' active' : '');
-                btn.dataset.range = t.key;
-                btn.textContent = t.label;
-                genTabs.appendChild(btn);
-            });
-            currentSubFilter = tabs[0].key;
-        }
-
-        function renderGenericCards(items) {
-            pokeGrid.innerHTML = '';
-            if (!items || items.length === 0) {
-                pokeGrid.innerHTML = '<div class="loading-box">검색 결과가 없습니다.</div>';
-                return;
-            }
-
-            items.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'poke-card';
-
-                if (item.badge) {
-                    const numEl = document.createElement('div');
-                    numEl.className = 'poke-num';
-                    numEl.textContent = item.badge;
-                    card.appendChild(numEl);
-                }
-
-                const imgEl = document.createElement('img');
-                imgEl.loading = 'lazy';
-                imgEl.src = item.img;
-                imgEl.alt = item.name;
-                imgEl.onerror = () => { card.style.display = 'none'; };
-
-                const nameEl = document.createElement('div');
-                nameEl.className = 'poke-name';
-                nameEl.textContent = item.name;
-
-                card.appendChild(imgEl);
-                card.appendChild(nameEl);
-
-                card.addEventListener('click', async () => {
-                    pokeModal.classList.remove('open');
-                    let finalName = item.name;
-                    if (item.pokeId && !koNameCache[item.pokeId]) {
-                        showSpinner('캐릭터 정보 확인 중...');
-                        finalName = await fetchKoreanName(item.pokeId, nameEl);
-                    }
-                    loadCharacterImage(item.img, finalName);
-                });
-
-                pokeGrid.appendChild(card);
-
-                if (item.pokeId && !koNameCache[item.pokeId]) {
-                    fetchKoreanName(item.pokeId, nameEl);
-                }
-            });
-        }
-
-        // 1) 포켓몬 로더
-        function getOfficialArtworkUrl(id) {
-            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
-        }
-
-        async function fetchKoreanName(id, nameEl) {
-            if (koNameCache[id]) {
-                if (nameEl) nameEl.textContent = koNameCache[id];
-                return koNameCache[id];
-            }
-            try {
-                const res = await fetchWithTimeout(`https://pokeapi.co/api/v2/pokemon-species/${id}`, 5000);
-                if (!res.ok) return `#${id}`;
-                const data = await res.json();
-                const koObj = data.names.find(n => n.language.name === 'ko');
-                if (koObj) {
-                    koNameCache[id] = koObj.name;
-                    if (nameEl) nameEl.textContent = koObj.name;
-                    return koObj.name;
-                }
-            } catch (e) {}
-            return `#${id}`;
-        }
-
-        async function ensureSpeciesList() {
-            if (allSpeciesList) return allSpeciesList;
-            const res = await fetchWithTimeout('https://pokeapi.co/api/v2/pokemon-species?limit=1025', 8000);
-            const data = await res.json();
-            allSpeciesList = data.results.map((item, idx) => ({
-                id: idx + 1,
-                enName: item.name
-            }));
-            return allSpeciesList;
-        }
-
-        async function loadPokemonWorld(rangeKey, query = '') {
-            if (!query && rangeKey === 'popular') {
-                renderGenericCards(popularPokemonIds.map(id => ({
-                    pokeId: id,
-                    badge: `No.${String(id).padStart(3, '0')}`,
-                    name: koNameCache[id] || `#${id}`,
-                    img: getOfficialArtworkUrl(id)
-                })));
-                return;
-            }
-
-            pokeGrid.innerHTML = '<div class="loading-box">포켓몬 도감을 불러오는 중...</div>';
-            try {
-                const list = await ensureSpeciesList();
-                let filtered = list;
-                if (query) {
-                    filtered = list.filter(p => {
-                        const ko = (koNameCache[p.id] || '').toLowerCase();
-                        return String(p.id) === query || ko.includes(query) || p.enName.includes(query);
-                    }).slice(0, 60);
-                } else {
-                    const [start, end] = rangeKey.split('-').map(Number);
-                    filtered = list.filter(p => p.id >= start && p.id <= end);
-                }
-
-                renderGenericCards(filtered.map(p => ({
-                    pokeId: p.id,
-                    badge: `No.${String(p.id).padStart(3, '0')}`,
-                    name: koNameCache[p.id] || p.enName,
-                    img: getOfficialArtworkUrl(p.id)
-                })));
-            } catch (e) {
-                pokeGrid.innerHTML = '<div class="loading-box">포켓몬 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</div>';
-            }
-        }
-
-        // 2) 슈퍼마리오 로더 (GitHub CDN 직접 연결로 API 지연 제로!)
-        function loadMarioWorld(subKey, query = '') {
-            let list = marioCharacters;
-            if (query) {
-                list = list.filter(m => m.name.toLowerCase().includes(query));
-            } else if (subKey !== 'all') {
-                list = list.filter(m => m.cat === subKey);
-            }
-            renderGenericCards(list);
-        }
-
-        // 3) 동물의 숲 로더 (GitHub CDN 직접 연결로 API 지연 제로!)
-        function loadACWorld(subKey, query = '') {
-            let list = acCharacters;
-            if (query) {
-                list = list.filter(a => a.name.toLowerCase().includes(query));
-            } else if (subKey !== 'all') {
-                list = list.filter(a => a.cat === subKey);
-            }
-            renderGenericCards(list);
-        }
-
-        // 4) 디즈니 2D 일러스트 로더 (2D 선화 변환에 최적화된 이미지 + 추가 검색 지원)
-        async function loadDisneyWorld(subKey, query = '') {
-            if (!query) {
-                let list = disney2DCurated;
-                if (subKey !== 'all') {
-                    list = list.filter(d => d.cat === subKey);
-                }
-                renderGenericCards(list.map(d => ({
-                    name: d.ko,
-                    badge: d.badge,
-                    img: `https://wsrv.nl/?url=${encodeURIComponent(d.img)}&output=png`
-                })));
-                return;
-            }
-
-            // 로컬 2D 큐레이션 먼저 검색
-            const localMatches = disney2DCurated.filter(d => d.ko.toLowerCase().includes(query));
-            if (localMatches.length > 0) {
-                renderGenericCards(localMatches.map(d => ({
-                    name: d.ko,
-                    badge: d.badge,
-                    img: `https://wsrv.nl/?url=${encodeURIComponent(d.img)}&output=png`
-                })));
-                return;
-            }
-
-            // 그 외 영문 캐릭터명은 Disney API 추가 검색
-            pokeGrid.innerHTML = '<div class="loading-box">디즈니 캐릭터 검색 중...</div>';
-            try {
-                const res = await fetchWithTimeout(`https://api.disneyapi.dev/character?name=${encodeURIComponent(query)}`, 6000);
-                const json = await res.json();
-                const arr = Array.isArray(json.data) ? json.data : (json.data ? [json.data] : []);
-                const valid = arr.filter(c => c.imageUrl).slice(0, 30).map(c => ({
-                    name: c.name,
-                    badge: (c.films && c.films[0]) || 'Disney',
-                    img: `https://wsrv.nl/?url=${encodeURIComponent(c.imageUrl)}&output=png`
-                }));
-                renderGenericCards(valid);
-            } catch (e) {
-                pokeGrid.innerHTML = '<div class="loading-box">검색 결과가 없습니다.</div>';
-            }
-        }
-
-        function refreshGallery() {
-            const q = pokeSearch.value.trim().toLowerCase();
-            if (currentWorld === 'pokemon') {
-                loadPokemonWorld(currentSubFilter, q);
-            } else if (currentWorld === 'mario') {
-                loadMarioWorld(currentSubFilter, q);
-            } else if (currentWorld === 'ac') {
-                loadACWorld(currentSubFilter, q);
-            } else if (currentWorld === 'disney') {
-                loadDisneyWorld(currentSubFilter, q);
-            }
-        }
-
-        // 세계관 탭 클릭
-        worldTabs.addEventListener('click', (e) => {
-            if (!e.target.classList.contains('world-tab')) return;
-            worldTabs.querySelectorAll('.world-tab').forEach(t => t.classList.remove('active'));
-            e.target.classList.add('active');
-            currentWorld = e.target.dataset.world;
-            pokeSearch.value = '';
-            renderSubTabs(currentWorld);
-            refreshGallery();
-        });
-
-        // 세부 분류 탭 클릭
-        genTabs.addEventListener('click', (e) => {
-            if (!e.target.classList.contains('gen-tab')) return;
-            genTabs.querySelectorAll('.gen-tab').forEach(t => t.classList.remove('active'));
-            e.target.classList.add('active');
-            currentSubFilter = e.target.dataset.range;
-            pokeSearch.value = '';
-            refreshGallery();
-        });
-
-        let searchTimer = null;
-        pokeSearch.addEventListener('input', () => {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(refreshGallery, 200);
-        });
-
-        function openPokeGallery() {
-            pokeModal.classList.add('open');
-            if (pokeGrid.children.length === 0) {
-                renderSubTabs(currentWorld);
-                refreshGallery();
-            }
-        }
-
-        document.getElementById('btnOpenPoke').addEventListener('click', openPokeGallery);
-        document.getElementById('btnGuidePoke').addEventListener('click', openPokeGallery);
-        document.getElementById('btnClosePoke').addEventListener('click', () => {
-            pokeModal.classList.remove('open');
-        });
-        pokeModal.addEventListener('click', (e) => {
-            if (e.target === pokeModal) pokeModal.classList.remove('open');
-        });
-
-        // 초기 실행
-        initPalette();
-        clearPaintCanvas();
-    </script>
+<header>
+  <button id="bPick">🎨 포켓몬 고르기</button>
+  <button id="mFill" class="on">🪣 채우기</button>
+  <button id="mBrush">🖌️ 브러시</button>
+  <button id="mStamp">🌟 도장</button>
+  <button id="bWrite">✏️ 이름 쓰기</button>
+  <button id="bLock" class="on">🛡️ 배경보호</button>
+  <label>선 정리 <input type="range" id="slider" min="1" max="5" value="2" style="width:70px"></label>
+  <button id="bUndo">↩️ 되돌리기</button>
+  <button id="bClear">🗑️ 지우기</button>
+  <button id="bSave">💾 저장</button>
+  <button id="bFull">⛶ 전체화면</button>
+</header>
+<div id="main">
+  <div class="panel" id="ref"><img id="refImg" alt=""><b id="refName">포켓몬을 골라 주세요</b></div>
+  <div class="panel" id="paint">
+    <div id="stage"><canvas id="fill"></canvas><canvas id="line"></canvas><canvas id="stamp"></canvas></div>
+    <div id="zoom"><button id="zOut">−</button><button id="zReset">100%</button><button id="zIn">+</button></div>
+  </div>
+</div>
+<div id="dock"></div>
+
+<div class="modal" id="pick"><div class="box">
+  <div class="row"><input id="q" placeholder="이름 또는 번호 검색"><button data-close>✕ 닫기</button></div>
+  <div class="row" id="gens"></div><div id="grid"></div>
+</div></div>
+<div class="modal" id="palModal"><div class="box"><div id="pal"></div><button data-close>닫기</button></div></div>
+<div class="modal" id="writeModal"><div class="box">
+  <div class="row" id="letters"></div>
+  <canvas id="write" width="500" height="500"></canvas>
+  <div class="row"><span id="msg"></span><button id="bAgain">🔁 다시 쓰기</button><button data-close>✕ 닫기</button></div>
+</div></div>
+<div id="rotate"><div style="font-size:4rem">📱↻</div>화면을 가로로 돌려 주세요<button id="bRotate">가로 전체화면으로 바꾸기</button></div>
+<div id="spin">⏳ 도안 그리는 중...</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = 640;
+const [fc, lc, sc] = ['fill','line','stamp'].map(id => { const c = $(id); c.width = c.height = S; return c; });
+const [fx, lx, sx] = [fc, lc, sc].map(c => c.getContext('2d', {willReadFrequently:true}));
+let img = null, edge = new Uint8Array(S*S), bg = new Uint8Array(S*S);
+let color = '#ff3b30', mode = 'fill', lock = true, stampChar = '⭐', stampSize = 64;
+let history = [], curName = '';
+
+/* ---------- 화면 크기 / 가로 고정 ---------- */
+let zoom = 1, panX = 0, panY = 0;
+function layout() {
+  const p = $('paint'), size = Math.max(100, Math.min(p.clientWidth, p.clientHeight) - 8);
+  $('stage').style.width = $('stage').style.height = size + 'px';
+  applyZoom();
+}
+function applyZoom() {
+  zoom = Math.max(1, Math.min(4, zoom));
+  const max = $('stage').offsetWidth * (zoom - 1) / 2;
+  panX = Math.max(-max, Math.min(max, panX)); panY = Math.max(-max, Math.min(max, panY));
+  $('stage').style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+  $('zReset').textContent = Math.round(zoom*100) + '%';
+}
+new ResizeObserver(layout).observe($('paint'));
+$('zIn').onclick = () => { zoom += .4; applyZoom(); };
+$('zOut').onclick = () => { zoom -= .4; applyZoom(); };
+$('zReset').onclick = () => { zoom = 1; applyZoom(); };
+async function goLandscape() {
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {}
+}
+$('bFull').onclick = $('bRotate').onclick = goLandscape;
+
+/* ---------- 색상 ---------- */
+const COLORS = ['#d63031','#ff3b30','#ff6b35','#ff9500','#ffcc00','#ffeaa7','#8ce99a','#28cd41','#00b894','#00cec9','#5ac8fa','#007aff','#364fc7','#af52de','#ff2d55','#fd79a8','#ffd8be','#e17055','#8d5524','#63320f','#8e8e93','#b2bec3','#2c2c2e','#ffffff'];
+const RAINBOW = ['#ff3b30','#ff9500','#ffcc00','#28cd41','#5ac8fa','#007aff','#af52de'];
+const EMOJI = ['⭐','❤️','🌈','🌸','🌳','☀️','🌙','☁️','🦋','🍎','🍓','🎈','👑','⚡','🔥','💧','🍀','🎂','🚀','🐟'];
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2), 16));
+const RB = RAINBOW.map(rgb);
+function painter(c) {
+  if (c === 'rainbow') return (x,y) => RB[Math.floor((x+y)/45) % 7];
+  if (c === 'dots') return (x,y) => Math.hypot(x%48-24, y%48-24) < 12 ? RB[(Math.floor(x/48)+Math.floor(y/48)) % 7] : [255,245,200];
+  const v = rgb(c); return () => v;
+}
+function button(parent, cls, text, fn) {
+  const b = document.createElement('button');
+  b.className = cls; b.textContent = text; b.onclick = () => fn(b); parent.appendChild(b); return b;
+}
+function select(b) { [...$('dock').children].forEach(x => x.classList.toggle('on', x === b)); }
+function renderDock() {
+  const d = $('dock'); d.innerHTML = '';
+  if (mode === 'stamp') {
+    button(d, '', '크기 ' + (stampSize < 60 ? '작게' : stampSize > 90 ? '크게' : '보통'), () => { stampSize = stampSize < 60 ? 64 : stampSize > 90 ? 40 : 110; renderDock(); });
+    EMOJI.forEach(e => { const b = button(d, 's', e, b => { stampChar = e; select(b); }); if (e === stampChar) b.classList.add('on'); });
+    return;
+  }
+  const add = (value, css, text, title) => {
+    const b = button(d, 'c', text, b => { color = value; select(b); });
+    b.style.background = css; b.title = title; if (value === color) b.classList.add('on');
+  };
+  button(d, 's', '🎨', () => $('palModal').classList.add('open')).title = '색 더 고르기';
+  add('rainbow', `linear-gradient(${RAINBOW})`, '', '무지개');
+  add('dots', 'radial-gradient(#ff2d55 35%,#fff5c8 40%) 0 0/14px 14px', '', '알록달록 점');
+  if (color[0] === '#' && !COLORS.includes(color)) add(color, color, '', '고른 색');
+  COLORS.forEach(c => add(c, c, c === '#ffffff' ? '지움' : '', c));
+}
+function hsl(h, s, l) {
+  const f = n => { const k = (n+h/30)%12, v = l - s*Math.min(l,1-l)*Math.max(-1, Math.min(k-3, 9-k, 1)); return Math.round(v*255).toString(16).padStart(2,'0'); };
+  return '#' + f(0) + f(8) + f(4);
+}
+[.9,.8,.65,.5,.38,.25].forEach(l => { for (let i=0;i<12;i++) addSwatch(hsl(i*30,.9,l)); });
+for (let i=0;i<12;i++) addSwatch(hsl(0,0,1-i/11));
+function addSwatch(c) {
+  button($('pal'), '', '', () => { color = c; $('palModal').classList.remove('open'); renderDock(); }).style.background = c;
+}
+function setMode(m) {
+  mode = m;
+  for (const [id,k] of [['mFill','fill'],['mBrush','brush'],['mStamp','stamp']]) $(id).classList.toggle('on', k === m);
+  renderDock();
+}
+$('mFill').onclick = () => setMode('fill');
+$('mBrush').onclick = () => setMode('brush');
+$('mStamp').onclick = () => setMode('stamp');
+$('bLock').onclick = () => { lock = !lock; $('bLock').classList.toggle('on', lock); };
+
+/* ---------- 도안 만들기 ---------- */
+function makeLineArt() {
+  const N = S*S, t = document.createElement('canvas'); t.width = t.height = S;
+  const tx = t.getContext('2d', {willReadFrequently:true});
+  tx.drawImage(img, 16, 16, S-32, S-32);
+  const d = tx.getImageData(0,0,S,S).data;
+  // 어두운 부분을 밝게 펴서, 검은 몸 안의 경계만 살리고 면은 비운다
+  const gamma = Array.from({length:256}, (_,v) => 255*Math.pow(v/255, .55));
+  const ch = [0,1,2].map(c => {
+    const a = new Float32Array(N), b = new Float32Array(N);
+    for (let i=0;i<N;i++) a[i] = d[i*4+3] > 127 ? gamma[d[i*4+c]] : 255;
+    for (let y=1;y<S-1;y++) for (let x=1;x<S-1;x++) {
+      let s = 0; for (let j=-1;j<=1;j++) for (let k=-1;k<=1;k++) s += a[(y+j)*S+x+k];
+      b[y*S+x] = s/9;
+    }
+    return b;
+  });
+  const level = +$('slider').value, th = 45 + level*18;
+  const raw = new Uint8Array(N);
+  for (let y=2;y<S-2;y++) for (let x=2;x<S-2;x++) {
+    const p = y*S+x, a = i => d[i*4+3] > 127;
+    if (a(p) && (!a(p-2) || !a(p+2) || !a(p-2*S) || !a(p+2*S))) { raw[p] = 2; continue; } // 바깥 테두리
+    for (const c of ch) {
+      const gx = c[p-S+1]-c[p-S-1] + 2*(c[p+1]-c[p-1]) + c[p+S+1]-c[p+S-1];
+      const gy = c[p+S-1]-c[p-S-1] + 2*(c[p+S]-c[p-S]) + c[p+S+1]-c[p-S+1];
+      if (Math.hypot(gx,gy) > th) { raw[p] = 1; break; }
+    }
+  }
+  // 작은 점(잡티) 제거
+  edge = new Uint8Array(N);
+  const seen = new Uint8Array(N);
+  for (let i=0;i<N;i++) {
+    if (!raw[i] || seen[i]) continue;
+    const q = [i]; seen[i] = 1; let outline = false;
+    for (let h=0;h<q.length;h++) {
+      const p = q[h]; if (raw[p] === 2) outline = true;
+      for (const n of [p-1,p+1,p-S,p+S,p-S-1,p-S+1,p+S-1,p+S+1]) if (raw[n] && !seen[n]) { seen[n] = 1; q.push(n); }
+    }
+    if (outline || q.length > level*14) q.forEach(p => edge[p] = 1);
+  }
+  const out = lx.createImageData(S,S);
+  for (let i=0;i<N;i++) {
+    bg[i] = !edge[i] && d[i*4+3] <= 127 ? 1 : 0;
+    if (edge[i]) out.data.set([35,35,40,255], i*4);
+  }
+  lx.putImageData(out,0,0);
+}
+
+/* ---------- 색칠 / 도장 ---------- */
+const snap = () => { history.push([fx.getImageData(0,0,S,S), sx.getImageData(0,0,S,S)]); if (history.length > 15) history.shift(); };
+function blank() { fx.fillStyle = '#fff'; fx.fillRect(0,0,S,S); sx.clearRect(0,0,S,S); }
+function flood(x, y) {
+  const start = y*S+x;
+  if (edge[start] || (lock && bg[start])) return;
+  const data = fx.getImageData(0,0,S,S), col = painter(color), seen = new Uint8Array(S*S), st = [start];
+  seen[start] = 1;
+  while (st.length) {
+    const p = st.pop(), px = p%S, py = (p-px)/S;
+    data.data.set(col(px,py), p*4);
+    if (edge[p]) continue; // 선 밑까지 한 겹 칠해 흰 틈을 없앰
+    for (const n of [px>0?p-1:-1, px<S-1?p+1:-1, py>0?p-S:-1, py<S-1?p+S:-1])
+      if (n >= 0 && !seen[n] && !(lock && bg[n])) { seen[n] = 1; st.push(n); }
+  }
+  fx.putImageData(data,0,0); snap();
+}
+function brush(a, b) {
+  const data = fx.getImageData(0,0,S,S), col = painter(color), r = 14;
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x-a.x, b.y-a.y)/4));
+  for (let i=0;i<=steps;i++) {
+    const cx = Math.round(a.x+(b.x-a.x)*i/steps), cy = Math.round(a.y+(b.y-a.y)*i/steps);
+    for (let y=Math.max(0,cy-r); y<=Math.min(S-1,cy+r); y++) for (let x=Math.max(0,cx-r); x<=Math.min(S-1,cx+r); x++) {
+      if ((x-cx)**2+(y-cy)**2 > r*r || (lock && bg[y*S+x])) continue;
+      data.data.set(col(x,y), (y*S+x)*4);
+    }
+  }
+  fx.putImageData(data,0,0);
+}
+function at(e, c) {
+  const r = c.getBoundingClientRect();
+  return { x: Math.max(0, Math.min(c.width-1, Math.floor((e.clientX-r.left)*c.width/r.width))),
+           y: Math.max(0, Math.min(c.height-1, Math.floor((e.clientY-r.top)*c.height/r.height))) };
+}
+const pointers = new Map(); let last = null, pinch = null, tap = null;
+const two = () => { const [a,b] = [...pointers.values()]; return {d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2}; };
+$('paint').addEventListener('pointerdown', e => {
+  if (e.target.closest('#zoom') || !img) return;
+  $('paint').setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, e);
+  if (pointers.size === 2) { if (last) snap(); last = tap = null; pinch = two(); return; }
+  const r = fc.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+  const p = at(e, fc);
+  if (mode === 'brush') { last = p; brush(p,p); } else tap = {p, x:e.clientX, y:e.clientY}; // 채우기·도장은 손을 뗄 때 (확대 중 실수 방지)
+});
+$('paint').addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, e);
+  if (pinch && pointers.size === 2) {
+    const n = two(); zoom *= n.d/pinch.d; panX += n.x-pinch.x; panY += n.y-pinch.y; pinch = n; applyZoom();
+  } else if (last) { const p = at(e, fc); brush(last,p); last = p; }
+});
+function end(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  if (tap && e.type === 'pointerup' && Math.hypot(e.clientX-tap.x, e.clientY-tap.y) < 20) {
+    if (mode === 'fill') flood(tap.p.x, tap.p.y);
+    else { sx.font = stampSize + 'px sans-serif'; sx.textAlign = 'center'; sx.textBaseline = 'middle'; sx.fillText(stampChar, tap.p.x, tap.p.y); snap(); }
+  }
+  if (last) snap();
+  last = tap = null; if (!pointers.size) pinch = null;
+}
+$('paint').addEventListener('pointerup', end);
+$('paint').addEventListener('pointercancel', end);
+$('bUndo').onclick = () => { if (history.length > 1) { history.pop(); const [f,s] = history.at(-1); fx.putImageData(f,0,0); sx.putImageData(s,0,0); } };
+$('bClear').onclick = () => { if (img) { blank(); snap(); } };
+$('bSave').onclick = () => {
+  if (!img) return;
+  const m = document.createElement('canvas'); m.width = m.height = S;
+  [fc,lc,sc].forEach(c => m.getContext('2d').drawImage(c,0,0));
+  const a = document.createElement('a'); a.download = curName + '_색칠작품.png'; a.href = m.toDataURL(); a.click();
+};
+$('slider').onchange = () => { if (img) work(makeLineArt); };
+function work(fn) { $('spin').classList.add('open'); setTimeout(() => { try { fn(); } finally { $('spin').classList.remove('open'); } }, 50); }
+
+/* ---------- 포켓몬 목록 (한글 이름만 표시) ---------- */
+let names = {1:'이상해씨',4:'파이리',7:'꼬부기',25:'피카츄',133:'이브이',143:'잠만보',150:'뮤츠',197:'블래키',94:'팬텀'};
+try { Object.assign(names, JSON.parse(localStorage.getItem('koNames') || '{}')); } catch (e) {}
+const nameOf = id => names[id] || `${id}번 포켓몬`;
+let namesLoading = null;
+function loadNames() {
+  if (Object.keys(names).length > 1000) return Promise.resolve();
+  return namesLoading ||= fetch('https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species_names.csv')
+    .then(r => { if (!r.ok) throw 0; return r.text(); })
+    .then(text => {
+      text.split('\n').forEach(row => { const [id,lang,name] = row.split(','); if (lang === '3') names[id] = name; });
+      try { localStorage.setItem('koNames', JSON.stringify(names)); } catch (e) {}
+    })
+    .catch(() => { namesLoading = null; });
+}
+async function oneName(id) {
+  if (!names[id]) try {
+    const j = await (await fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`)).json();
+    const k = j.names.find(n => n.language.name === 'ko'); if (k) names[id] = k.name;
+  } catch (e) {}
+  return nameOf(id);
+}
+const art = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+const range = (a,b) => Array.from({length:b-a+1}, (_,i) => a+i);
+const GENS = [['인기',[25,1,4,7,133,6,9,3,39,52,54,94,143,149,150,151,175,197,249,250,448,658,700,778,888]],
+  ['1세대',range(1,151)],['2세대',range(152,251)],['3세대',range(252,386)],['4세대',range(387,493)],['5세대',range(494,649)],['6·7세대',range(650,809)],['8·9세대',range(810,1025)]];
+let gen = 0;
+function renderGrid() {
+  const q = $('q').value.trim();
+  const ids = q ? range(1,1025).filter(i => String(i) === q || (names[i]||'').includes(q)).slice(0,60) : GENS[gen][1];
+  $('grid').innerHTML = ids.length ? '' : '검색 결과가 없어요.';
+  ids.forEach(id => {
+    const b = button($('grid'), '', '', () => choose(id));
+    b.innerHTML = `<img loading="lazy" src="${art(id)}" alt=""><span>${nameOf(id)}</span>`;
+  });
+  [...$('gens').children].forEach((b,i) => b.classList.toggle('on', i === gen));
+}
+GENS.forEach(([label],i) => button($('gens'), '', label, () => { gen = i; $('q').value = ''; renderGrid(); }));
+$('q').oninput = renderGrid;
+$('bPick').onclick = () => { $('pick').classList.add('open'); renderGrid(); loadNames().then(renderGrid); };
+function choose(id) {
+  $('pick').classList.remove('open'); $('spin').classList.add('open');
+  const image = new Image(); image.crossOrigin = 'anonymous';
+  image.onload = async () => {
+    await loadNames(); curName = await oneName(id);
+    img = image; $('refImg').src = image.src; $('refName').textContent = curName;
+    zoom = 1; applyZoom(); history = []; blank();
+    work(() => { makeLineArt(); snap(); });
+  };
+  image.onerror = () => { $('spin').classList.remove('open'); alert('그림을 불러오지 못했어요. 인터넷을 확인해 주세요.'); };
+  image.src = art(id);
+}
+
+/* ---------- 획순 따라 쓰기 ---------- */
+// 획은 0~9 좌표쌍. 'O...'는 동그라미(중심x,중심y,반지름)
+const J = {ㄱ:['118189'],ㄴ:['111888'],ㄷ:['1181','111888'],ㄹ:['118185','1585','151989'],ㅁ:['1119','118189','1989'],
+ㅂ:['1119','8189','1585','1989'],ㅅ:['513519','446789'],ㅇ:['O554'],ㅈ:['118119','4589'],ㅊ:['5052','128219','4689'],
+ㅋ:['118179','1585'],ㅌ:['1181','1585','111989'],ㅍ:['1191','3138','7178','1999'],ㅎ:['5052','1292','O563'],
+ㅏ:['3039','3484'],ㅑ:['3039','3383','3686'],ㅓ:['1464','6069'],ㅕ:['1363','1666','6069'],ㅣ:['5059'],
+ㅐ:['2029','2474','7079'],ㅒ:['2029','2373','2676','7079'],ㅔ:['0434','3039','7079'],ㅖ:['0333','0636','3039','7079'],
+ㅗ:['5157','0797'],ㅛ:['3137','6167','0797'],ㅜ:['0393','5359'],ㅠ:['0393','3339','6369'],ㅡ:['0595']};
+const PAIR = {ㄲ:'ㄱㄱ',ㄸ:'ㄷㄷ',ㅃ:'ㅂㅂ',ㅆ:'ㅅㅅ',ㅉ:'ㅈㅈ',ㄳ:'ㄱㅅ',ㄵ:'ㄴㅈ',ㄶ:'ㄴㅎ',ㄺ:'ㄹㄱ',ㄻ:'ㄹㅁ',ㄼ:'ㄹㅂ',ㄽ:'ㄹㅅ',ㄾ:'ㄹㅌ',ㄿ:'ㄹㅍ',ㅀ:'ㄹㅎ',ㅄ:'ㅂㅅ'};
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const JONG = ['',...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+const MIX = {ㅘ:'ㅗㅏ',ㅙ:'ㅗㅐ',ㅚ:'ㅗㅣ',ㅝ:'ㅜㅓ',ㅞ:'ㅜㅔ',ㅟ:'ㅜㅣ',ㅢ:'ㅡㅣ'};
+function place(j, [x,y,w,h]) {
+  if (PAIR[j]) return [...PAIR[j]].flatMap((c,i) => place(c, [x+i*w/2, y, w/2, h]));
+  return J[j].map(s => {
+    let pts;
+    if (s[0] === 'O') { const [cx,cy,r] = [...s.slice(1)].map(Number); pts = range(0,32).map(i => { const a = -Math.PI/2 - i*Math.PI/16; return [cx+r*Math.cos(a), cy+r*Math.sin(a)]; }); }
+    else pts = s.match(/../g).map(p => [+p[0], +p[1]]);
+    pts = pts.map(([a,b]) => [(x+a/9*w)*500, (y+b/9*h)*500]);
+    const dense = [pts[0]];
+    for (let i=1;i<pts.length;i++) {
+      const [ax,ay] = pts[i-1], [bx,by] = pts[i], n = Math.ceil(Math.hypot(bx-ax,by-ay)/8);
+      for (let k=1;k<=n;k++) dense.push([ax+(bx-ax)*k/n, ay+(by-ay)*k/n]);
+    }
+    return dense;
+  });
+}
+function strokesOf(ch) {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  const cho = CHO[Math.floor(c/588)], v = JUNG[Math.floor(c%588/28)], f = JONG[c%28];
+  const squash = ([x,y,w,h]) => f ? [x, y*.62, w, h*.62] : [x,y,w,h];
+  let out;
+  if (MIX[v]) out = [...place(cho, squash([.08,.1,.45,.45])), ...place(MIX[v][0], squash([.05,.52,.62,.4])), ...place(MIX[v][1], squash([.64,.05,.32,.88]))];
+  else if ('ㅗㅛㅜㅠㅡ'.includes(v)) out = [...place(cho, f ? [.25,.05,.5,.27] : [.22,.08,.56,.45]), ...place(v, f ? [.1,.34,.8,.28] : [.08,.52,.84,.42])];
+  else out = [...place(cho, squash([.08,.16,.48,.66])), ...place(v, squash([.58,.07,.36,.88]))];
+  return f ? out.concat(place(f, [.22,.66,.56,.28])) : out;
+}
+const wc = $('write'), wx = wc.getContext('2d');
+let letters = [], li = 0, strokes = [], si = 0, prog = 0, tracing = false;
+function line(pts, style, width) {
+  wx.beginPath(); pts.forEach(p => wx.lineTo(...p)); wx.strokeStyle = style; wx.lineWidth = width; wx.lineCap = wx.lineJoin = 'round'; wx.stroke();
+}
+function drawWrite() {
+  wx.clearRect(0,0,500,500);
+  strokes.forEach(s => line(s, '#e4e4e8', 36));
+  strokes.slice(0,si).forEach(s => line(s, '#2e86de', 32));
+  const s = strokes[si];
+  if (s) {
+    if (prog) line(s.slice(0,prog+1), '#ff9500', 32);
+    line(s, '#999', 3);
+    const [x,y] = s[prog]; wx.fillStyle = '#ff4757'; wx.beginPath(); wx.arc(x,y,18,0,7); wx.fill();
+    wx.fillStyle = '#fff'; wx.font = 'bold 22px sans-serif'; wx.textAlign = 'center'; wx.textBaseline = 'middle'; wx.fillText(si+1,x,y);
+    const [ax,ay] = s[Math.min(prog+5, s.length-1)], [bx,by] = s[Math.min(prog+8, s.length-1)], a = Math.atan2(by-ay, bx-ax);
+    line([[bx-18*Math.cos(a-.6), by-18*Math.sin(a-.6)], [bx,by], [bx-18*Math.cos(a+.6), by-18*Math.sin(a+.6)]], '#ff4757', 6);
+  }
+  $('msg').textContent = s ? '빨간 점부터 화살표를 따라 그려요' : li < letters.length-1 ? '잘했어요! 👏' : `🎉 ${curName} 다 썼어요!`;
+}
+function openLetter(i) {
+  li = i; strokes = strokesOf(letters[i]); si = prog = 0;
+  [...$('letters').children].forEach((b,k) => b.classList.toggle('on', k === i));
+  drawWrite();
+}
+$('bWrite').onclick = () => {
+  letters = [...curName].filter(c => c >= '가' && c <= '힣');
+  if (!img || !letters.length) return alert('먼저 포켓몬을 골라 주세요!');
+  $('letters').innerHTML = ''; letters.forEach((c,i) => button($('letters'), '', c, () => openLetter(i)));
+  $('writeModal').classList.add('open'); openLetter(0);
+};
+$('bAgain').onclick = () => openLetter(li);
+function trace(e) {
+  const s = strokes[si], p = at(e, wc);
+  // 앞으로 몇 점까지만 인정 → 순서·방향이 다르면 그려지지 않음
+  for (let k = Math.min(prog+5, s.length-1); k > prog; k--)
+    if (Math.hypot(s[k][0]-p.x, s[k][1]-p.y) < 42) { prog = k; break; }
+  if (prog >= s.length-1) {
+    si++; prog = 0; tracing = false;
+    if (si === strokes.length && li < letters.length-1) { const next = li+1; setTimeout(() => { if (li === next-1) openLetter(next); }, 900); }
+  }
+  drawWrite();
+}
+wc.onpointerdown = e => {
+  const s = strokes[si]; if (!s) return;
+  const p = at(e, wc);
+  if (Math.hypot(s[0][0]-p.x, s[0][1]-p.y) < 50) { tracing = true; prog = 0; wc.setPointerCapture(e.pointerId); }
+};
+wc.onpointermove = e => { if (tracing) trace(e); };
+wc.onpointerup = wc.onpointercancel = () => { if (tracing) { tracing = false; prog = 0; drawWrite(); } };
+
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('open'));
+renderDock(); blank(); loadNames();
+</script>
 </body>
 </html>
